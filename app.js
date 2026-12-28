@@ -335,7 +335,7 @@
         name: (sp.get('name') || '').trim().slice(0, 8),
         msg: (sp.get('msg') || '').trim().slice(0, 40)
       };
-      if (decodeVoiceData(voiceRaw)) p.voice = voiceRaw;
+      if (isRemoteVoiceRef(voiceRaw) || decodeVoiceData(voiceRaw)) p.voice = voiceRaw;
       return p;
     } catch (e) {
       return null;
@@ -358,7 +358,7 @@
   }
 
   function letterSeenKey(p) {
-    return 'suian_letter_seen_' + p.role + '_' + encodeURIComponent(p.name || '') + '_' + encodeURIComponent(p.msg || '') + '_' + (p.voice ? p.voice.length : 0);
+    return 'suian_letter_seen_' + p.role + '_' + encodeURIComponent(p.name || '') + '_' + encodeURIComponent(p.msg || '') + '_' + encodeURIComponent((p.voice || '').slice(-16));
   }
 
   function hasSeenLetter(p) {
@@ -449,7 +449,7 @@
       role: ROLES[selectedRole] ? selectedRole : 'friend',
       name: els.giftName ? els.giftName.value.trim().slice(0, 8) : '',
       msg: els.giftMsg ? els.giftMsg.value.trim().slice(0, 40) : '',
-      voice: voiceDraft || ''
+      voice: voiceRemote || voiceDraft || ''
     };
   }
 
@@ -464,30 +464,52 @@
     els.gpQuote.textContent = '“' + disp.quote + '”';
     els.gpQuote.classList.toggle('is-long', disp.quote.length > 13);
     els.gpSub.textContent = disp.sub;
-    els.gpFx.textContent = '专属烟花「' + role.shape + '」· 专属主题色与背景' + (voiceDraft ? ' · 含专属语音' : '');
+    els.gpFx.textContent = '专属烟花「' + role.shape + '」· 专属主题色与背景' + ((voiceDraft || voiceRemote) ? ' · 含专属语音' : '');
     return p;
   }
 
   function openGift() {
     if (!ownerUnlocked) return;
     resetRecState();
+    voiceDraft = '';
+    voiceRemote = '';
+    voiceUploading = false;
+    voiceUploadError = '';
+    voiceUploadPromise = null;
+    var loadRef = '';
     if (personal) {
       selectedRole = ROLES[personal.role] ? personal.role : 'friend';
       els.giftName.value = personal.name || '';
       els.giftMsg.value = personal.msg || '';
-      voiceDraft = personal.voice && decodeVoiceData(personal.voice) ? personal.voice : '';
+      if (personal.voice && isRemoteVoiceRef(personal.voice)) {
+        voiceRemote = personal.voice;
+        loadRef = personal.voice;
+      } else if (personal.voice && decodeVoiceData(personal.voice)) {
+        voiceDraft = personal.voice;
+      }
     } else {
       selectedRole = 'friend';
       els.giftName.value = '';
       els.giftMsg.value = '';
-      voiceDraft = '';
     }
     if (els.giftReset) els.giftReset.hidden = !personal;
     renderGiftRoles();
     loadGiftVoicePreview();
-    setGiftVoiceUI();
+    setGiftVoiceUI(loadRef ? '正在加载已保存的语音…' : '');
     syncGiftPreview();
     openOverlay(els.giftOverlay);
+    if (loadRef) {
+      fetchRemoteVoicePayload(loadRef).then(function (data) {
+        if (voiceRemote !== loadRef) return;
+        voiceDraft = data;
+        loadGiftVoicePreview();
+        setGiftVoiceUI('语音已保存，链接很短');
+        syncGiftPreview();
+      }).catch(function () {
+        if (voiceRemote !== loadRef) return;
+        setGiftVoiceUI('已保存的语音加载失败，可重新录音');
+      });
+    }
   }
 
   function initPersonal() {
@@ -519,6 +541,13 @@
   var voiceSrc = '';
   var voiceRaw = '';
   var voiceBlobUrl = '';
+  var voiceRemote = '';
+  var voiceUploading = false;
+  var voiceUploadError = '';
+  var voiceUploadPromise = null;
+  var voiceRemoteRef = '';
+  var remoteVoiceLoading = false;
+  var remoteVoiceFailed = false;
   var giftRaw = '';
   var giftBlobUrl = '';
 
@@ -549,6 +578,87 @@
     var b64 = data.replace(/-/g, '+').replace(/_/g, '/');
     while (b64.length % 4) b64 += '=';
     return { mime: mime, b64: b64, src: 'data:' + mime + ';base64,' + b64 };
+  }
+
+  function isRemoteVoiceRef(raw) {
+    return /^d\.[A-Za-z0-9]{4,40}$/.test(String(raw || ''));
+  }
+
+  function fetchRemoteVoicePayload(ref, attempt) {
+    var id = String(ref || '').replace(/^d\./, '');
+    if (!/^[A-Za-z0-9]{4,40}$/.test(id)) return Promise.reject(new Error('bad ref'));
+    return fetch('https://dpaste.com/' + id + '.txt', { method: 'GET', cache: 'no-store' }).then(function (res) {
+      if (!res.ok) {
+        if ((attempt || 0) < 2 && (res.status === 429 || res.status >= 500)) {
+          return new Promise(function (resolve) { setTimeout(resolve, 1300); }).then(function () {
+            return fetchRemoteVoicePayload(ref, (attempt || 0) + 1);
+          });
+        }
+        throw new Error('fetch ' + res.status);
+      }
+      return res.text();
+    }).then(function (text) {
+      var data = String(text || '').trim();
+      if (!decodeVoiceData(data)) throw new Error('bad voice');
+      return data;
+    });
+  }
+
+  function postVoiceToDpaste(data, attempt) {
+    return fetch('https://dpaste.com/api/v2/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'content=' + encodeURIComponent(data) + '&expiry_days=365'
+    }).then(function (res) {
+      if (!res.ok) {
+        if (attempt < 2 && (res.status === 429 || res.status >= 500)) {
+          return new Promise(function (resolve) { setTimeout(resolve, 1200); }).then(function () {
+            return postVoiceToDpaste(data, attempt + 1);
+          });
+        }
+        throw new Error('upload ' + res.status);
+      }
+      return res.text();
+    });
+  }
+
+  function uploadVoiceDraft() {
+    var data = voiceDraft;
+    if (!data) return Promise.resolve(voiceRemote || '');
+    if (voiceRemote) return Promise.resolve(voiceRemote);
+    if (voiceUploading && voiceUploadPromise) return voiceUploadPromise;
+    voiceUploading = true;
+    voiceUploadError = '';
+    setGiftVoiceUI('正在上传语音，链接会更短…');
+    voiceUploadPromise = postVoiceToDpaste(data, 0).then(function (text) {
+      var url = String(text || '').trim();
+      var m = url.match(/^https?:\/\/dpaste\.com\/([A-Za-z0-9]+)\/?$/);
+      if (!m) throw new Error('bad url');
+      if (voiceDraft !== data) return '';
+      voiceRemote = 'd.' + m[1];
+      voiceUploading = false;
+      voiceUploadPromise = null;
+      voiceUploadError = '';
+      setGiftVoiceUI('语音已保存，链接很短');
+      syncGiftPreview();
+      return voiceRemote;
+    }).catch(function () {
+      if (voiceDraft === data) {
+        voiceUploading = false;
+        voiceUploadPromise = null;
+        voiceUploadError = '1';
+        setGiftVoiceUI('语音上传失败，复制链接时会自动重试');
+        syncGiftPreview();
+      }
+      return '';
+    });
+    return voiceUploadPromise;
+  }
+
+  function ensureVoiceUploaded() {
+    if (voiceRemote) return Promise.resolve(voiceRemote);
+    if (!voiceDraft) return Promise.resolve('');
+    return uploadVoiceDraft();
   }
 
   function decodedToUrl(dec) {
@@ -593,6 +703,52 @@
 
   /* ---- 收件人 / 预览播放 ---- */
   function updateVoiceUI(p) {
+    if (p && p.voice && isRemoteVoiceRef(p.voice)) {
+      var ref = p.voice;
+      if (voiceRemoteRef === ref && (voiceRaw || remoteVoiceLoading)) {
+        if (els.letterVoice) els.letterVoice.hidden = false;
+        if (els.heroVoiceBtn) els.heroVoiceBtn.hidden = !voiceSrc;
+        if (els.lvTitle) els.lvTitle.textContent = (p.name ? p.name + ' 的语音' : '专属语音');
+        updateVoiceButtons();
+        return;
+      }
+      try { voiceAudio.pause(); } catch (e) {}
+      revokeBlobUrl(voiceBlobUrl);
+      voiceBlobUrl = '';
+      voiceRaw = '';
+      voiceSrc = '';
+      try { voiceAudio.removeAttribute('src'); voiceAudio.load(); } catch (e) {}
+      voiceRemoteRef = ref;
+      remoteVoiceLoading = true;
+      remoteVoiceFailed = false;
+      if (els.letterVoice) els.letterVoice.hidden = false;
+      if (els.heroVoiceBtn) els.heroVoiceBtn.hidden = true;
+      if (els.lvTitle) els.lvTitle.textContent = (p.name ? p.name + ' 的语音' : '专属语音');
+      updateVoiceButtons();
+      fetchRemoteVoicePayload(ref).then(function (data) {
+        if (voiceRemoteRef !== ref) return;
+        remoteVoiceLoading = false;
+        remoteVoiceFailed = false;
+        var dec = decodeVoiceData(data);
+        if (!dec) { remoteVoiceFailed = true; updateVoiceButtons(); return; }
+        voiceRaw = data;
+        voiceBlobUrl = decodedToUrl(dec);
+        voiceSrc = voiceBlobUrl;
+        voiceAudio.src = voiceSrc;
+        try { voiceAudio.load(); } catch (e) {}
+        if (els.heroVoiceBtn) els.heroVoiceBtn.hidden = false;
+        updateVoiceButtons();
+      }).catch(function () {
+        if (voiceRemoteRef !== ref) return;
+        remoteVoiceLoading = false;
+        remoteVoiceFailed = true;
+        updateVoiceButtons();
+      });
+      return;
+    }
+    voiceRemoteRef = '';
+    remoteVoiceLoading = false;
+    remoteVoiceFailed = false;
     var decoded = p && p.voice ? decodeVoiceData(p.voice) : null;
     if (!decoded) {
       resetVoiceUI();
@@ -619,6 +775,9 @@
     voiceBlobUrl = '';
     voiceRaw = '';
     voiceSrc = '';
+    voiceRemoteRef = '';
+    remoteVoiceLoading = false;
+    remoteVoiceFailed = false;
     try { voiceAudio.removeAttribute('src'); voiceAudio.load(); } catch (e) {}
     if (els.letterVoice) els.letterVoice.hidden = true;
     if (els.heroVoiceBtn) els.heroVoiceBtn.hidden = true;
@@ -629,9 +788,19 @@
     var playing = !!(voiceSrc && !voiceAudio.paused && !voiceAudio.ended);
     if (els.letterVoice) els.letterVoice.classList.toggle('is-playing', playing);
     if (els.heroVoiceBtn) els.heroVoiceBtn.classList.toggle('is-playing', playing);
-    if (els.heroVoiceLabel) els.heroVoiceLabel.textContent = playing ? '暂停语音' : '听专属语音';
+    if (els.heroVoiceLabel) {
+      if (playing) els.heroVoiceLabel.textContent = '暂停语音';
+      else if (remoteVoiceLoading) els.heroVoiceLabel.textContent = '语音加载中…';
+      else if (remoteVoiceFailed) els.heroVoiceLabel.textContent = '语音加载失败';
+      else els.heroVoiceLabel.textContent = '听专属语音';
+    }
     if (els.lvStatus) {
-      if (!voiceSrc) { els.lvStatus.textContent = '点击播放'; return; }
+      if (!voiceSrc) {
+        if (remoteVoiceLoading) els.lvStatus.textContent = '语音加载中…';
+        else if (remoteVoiceFailed) els.lvStatus.textContent = '语音加载失败，点击重试';
+        else els.lvStatus.textContent = '点击播放';
+        return;
+      }
       var dur = isFinite(voiceAudio.duration) && voiceAudio.duration > 0 ? voiceAudio.duration : 0;
       var cur = voiceAudio.currentTime || 0;
       if (playing) els.lvStatus.textContent = dur ? (fmtSec(cur) + ' / ' + fmtDur(dur)) : '正在播放…';
@@ -641,7 +810,14 @@
   }
 
   function toggleVoicePlayback() {
-    if (!voiceSrc) return;
+    if (!voiceSrc) {
+      if (personal && personal.voice && isRemoteVoiceRef(personal.voice) && !remoteVoiceLoading) {
+        voiceRemoteRef = '';
+        voiceRaw = '';
+        updateVoiceUI(personal);
+      }
+      return;
+    }
     if (voiceAudio.paused || voiceAudio.ended) {
       try {
         if (voiceAudio.ended || (isFinite(voiceAudio.duration) && voiceAudio.currentTime >= voiceAudio.duration - 0.05)) voiceAudio.currentTime = 0;
@@ -707,7 +883,7 @@
   }
 
   function setGiftVoiceUI(statusText) {
-    var has = !!voiceDraft;
+    var has = !!(voiceDraft || voiceRemote);
     if (els.gvResult) els.gvResult.hidden = !has;
     if (els.gvRec) els.gvRec.disabled = recState.starting || recState.saving;
     if (els.gvRecLabel) {
@@ -718,7 +894,7 @@
         var sec = Math.min(MAX_VOICE_SEC, (Date.now() - recState.startedAt) / 1000);
         els.gvTime.textContent = fmtSec(sec) + ' / ' + fmtSec(MAX_VOICE_SEC);
       } else if (has) {
-        els.gvTime.textContent = '已录好 · 可试听';
+        els.gvTime.textContent = voiceRemote ? '已保存 · 可试听' : '已录好 · 可试听';
       } else {
         els.gvTime.textContent = '最长 ' + MAX_VOICE_SEC + ' 秒';
       }
@@ -727,8 +903,11 @@
       if (statusText) els.gvStatus.textContent = statusText;
       else if (recState.starting) els.gvStatus.textContent = '正在请求麦克风…';
       else if (recState.recording) els.gvStatus.textContent = '正在录音，说点什么吧…';
-      else if (has) els.gvStatus.textContent = '语音会随专属链接一起发给 TA';
-      else els.gvStatus.textContent = '录一段话，TA 打开链接时会听到你的声音';
+      else if (voiceUploading) els.gvStatus.textContent = '正在上传语音，链接会更短…';
+      else if (voiceRemote) els.gvStatus.textContent = '语音已保存，链接很短';
+      else if (voiceUploadError) els.gvStatus.textContent = '语音上传失败，复制链接时会自动重试';
+      else if (has) els.gvStatus.textContent = '已录好，点击下方试听';
+      else els.gvStatus.textContent = '录一段话，TA 打开链接时会听到你的声音，链接保持简短';
     }
     if (els.giftVoice) els.giftVoice.classList.toggle('has-voice', has);
     updateGiftVoicePlayUI();
@@ -737,7 +916,13 @@
   function updateGiftVoicePlayUI() {
     var playing = !!(voiceDraft && els.gvAudio && !els.gvAudio.paused && !els.gvAudio.ended);
     if (els.giftVoice) els.giftVoice.classList.toggle('is-gv-playing', playing);
-    if (els.gvInfo) els.gvInfo.textContent = playing ? '正在试听…' : '点击试听 · 会一起放进专属链接';
+    if (els.gvInfo) {
+      if (playing) els.gvInfo.textContent = '正在试听…';
+      else if (voiceUploading) els.gvInfo.textContent = '正在上传语音…';
+      else if (voiceRemote) els.gvInfo.textContent = '已保存 · 会随专属链接发送';
+      else if (voiceUploadError) els.gvInfo.textContent = '上传失败 · 复制时会自动重试';
+      else els.gvInfo.textContent = '点击试听 · 会一起放进专属链接';
+    }
   }
 
   function loadGiftVoicePreview() {
@@ -774,6 +959,10 @@
 
   function clearGiftVoice() {
     voiceDraft = '';
+    voiceRemote = '';
+    voiceUploading = false;
+    voiceUploadError = '';
+    voiceUploadPromise = null;
     loadGiftVoicePreview();
     setGiftVoiceUI();
     syncGiftPreview();
@@ -844,9 +1033,14 @@
         return;
       }
       voiceDraft = data;
+      voiceRemote = '';
+      voiceUploading = false;
+      voiceUploadError = '';
+      voiceUploadPromise = null;
       loadGiftVoicePreview();
-      setGiftVoiceUI('已录好，点击下方试听');
+      setGiftVoiceUI('已录好，正在上传语音…');
       syncGiftPreview();
+      uploadVoiceDraft();
     }).catch(function () {
       setGiftVoiceUI('语音保存失败，请重试');
       toast('语音保存失败，请重试');
@@ -1786,26 +1980,51 @@
   els.giftName.addEventListener('input', syncGiftPreview);
   els.giftMsg.addEventListener('input', syncGiftPreview);
 
-  els.giftCopyBtn.addEventListener('click', function () {
-    var p = syncGiftPreview();
+  function copyPersonalLink(p, longFallback) {
     copyText(buildPersonalUrl(p)).then(function (ok) {
       if (!ok) {
         toast('复制失败，请手动复制链接');
         return;
       }
       if (location.protocol === 'file:') toast('已复制本地链接；发布上线后才能发给朋友');
-      else toast(voiceDraft ? '专属链接（含语音）已复制，去发给 TA 吧' : '专属链接已复制，去发给 TA 吧');
+      else if (longFallback) toast('语音上传失败，已复制长链接；建议重试');
+      else toast(p.voice ? '专属链接（含语音）已复制，去发给 TA 吧' : '专属链接已复制，去发给 TA 吧');
+    });
+  }
+
+  function preparePersonalWithShortVoice() {
+    syncGiftPreview();
+    var p = readGiftForm();
+    if (voiceDraft && !voiceRemote) {
+      return ensureVoiceUploaded().then(function (ref) {
+        if (ref) {
+          p.voice = ref;
+          return { p: p, longFallback: false };
+        }
+        p.voice = voiceDraft;
+        return { p: p, longFallback: true };
+      });
+    }
+    if (voiceRemote) p.voice = voiceRemote;
+    return Promise.resolve({ p: p, longFallback: false });
+  }
+
+  els.giftCopyBtn.addEventListener('click', function () {
+    preparePersonalWithShortVoice().then(function (res) {
+      copyPersonalLink(res.p, res.longFallback);
     });
   });
 
   els.giftPreviewBtn.addEventListener('click', function () {
-    var p = syncGiftPreview();
-    closeOverlay(els.giftOverlay);
-    applyPersonal(p, { showLetter: true, updateUrl: true });
+    preparePersonalWithShortVoice().then(function (res) {
+      closeOverlay(els.giftOverlay);
+      applyPersonal(res.p, { showLetter: true, updateUrl: true });
+      if (res.longFallback) toast('语音上传失败，已使用长链接');
+    });
   });
 
   els.giftReset.addEventListener('click', function () {
-    voiceDraft = '';
+    clearGiftVoice();
     closeOverlay(els.giftOverlay);
     applyPersonal(null, { updateUrl: true });
     toast('已恢复普通版');

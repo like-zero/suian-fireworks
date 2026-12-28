@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no, email=no">
+  <meta name="theme-color" content="#1c0507">
+  <meta name="description" content="岁安 · 烟火签：点一场新年烟花，摇一支 2027 丁未羊年好签，生成专属祝福卡，把好运发给想念的人。">
+  <meta property="og:title" content="岁安 · 烟火签｜放一场烟花，抽一支新年签">
+  <meta property="og:description" content="把旧年的遗憾交给今晚的烟火，把新岁的期许写进签文里。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>岁安 · 烟火签｜放一场烟花，抽一支新年签</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a61b17'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23f6d58e' font-family='serif'%3E%E5%B2%81%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <canvas id="fx" aria-hidden="true"></canvas>
+
+    <div class="bg-decor" aria-hidden="true">
+      <div class="stars" id="stars"></div>
+      <div class="moon"></div>
+      <svg class="cloud cloud-a" viewBox="0 0 240 70" fill="none">
+        <path d="M6 52 C 26 52 24 34 44 34 C 48 18 74 14 82 32 C 98 22 116 28 120 42 C 140 34 156 42 160 52 C 178 44 196 50 202 56" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M70 52 C 84 46 98 48 106 54 M150 44 C 162 40 174 42 182 48" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <svg class="cloud cloud-b" viewBox="0 0 240 70" fill="none">
+        <path d="M6 52 C 26 52 24 34 44 34 C 48 18 74 14 82 32 C 98 22 116 28 120 42 C 140 34 156 42 160 52 C 178 44 196 50 202 56" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M70 52 C 84 46 98 48 106 54 M150 44 C 162 40 174 42 182 48" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+      </svg>
+
+      <svg class="plum" viewBox="0 0 300 320" fill="none">
+        <defs>
+          <g id="blossom">
+            <circle cx="0" cy="-7" r="5.4" fill="currentColor"/>
+            <circle cx="6.65" cy="-2.16" r="5.4" fill="currentColor"/>
+            <circle cx="4.11" cy="5.66" r="5.4" fill="currentColor"/>
+            <circle cx="-4.11" cy="5.66" r="5.4" fill="currentColor"/>
+            <circle cx="-6.65" cy="-2.16" r="5.4" fill="currentColor"/>
+            <circle cx="0" cy="0" r="2.2" fill="#fff2cc"/>
+          </g>
+        </defs>
+        <g class="plum-branch" stroke-linecap="round">
+          <path d="M-20 26 C 36 34 66 70 88 112 C 106 148 130 176 164 198 C 194 218 212 250 220 292" stroke="#1c0708" stroke-width="9"/>
+          <path d="M-20 26 C 36 34 66 70 88 112 C 106 148 130 176 164 198 C 194 218 212 250 220 292" stroke="#b77b3e" stroke-width="1.4" opacity=".45"/>
+          <path d="M44 48 C 74 44 102 52 128 72 C 144 84 160 86 182 82" stroke="#1c0708" stroke-width="5"/>
+          <path d="M88 112 C 72 128 52 138 28 142" stroke="#1c0708" stroke-width="4"/>
+          <path d="M120 160 C 146 152 170 154 192 166" stroke="#1c0708" stroke-width="3.5"/>
+          <path d="M128 72 C 136 56 148 44 164 34" stroke="#1c0708" stroke-width="3"/>
+          <path d="M170 214 C 190 208 208 210 226 218" stroke="#1c0708" stroke-width="3"/>
+        </g>
+        <g class="blossoms">
+          <use href="#blossom" transform="translate(44 48) scale(1.05)" style="color:#f6c177"/>
+          <use href="#blossom" transform="translate(128 72) scale(1.15)" style="color:#ff9b86"/>
+          <use href="#blossom" transform="translate(182 82) scale(.9)" style="color:#ffe3b0"/>
+          <use href="#blossom" transform="translate(88 112) scale(.85)" style="color:#f6c177"/>
+          <use href="#blossom" transform="translate(28 142) scale(.95)" style="color:#ffb39c"/>
+          <use href="#blossom" transform="translate(192 166) scale(1)" style="color:#ffe3b0"/>
+          <use href="#blossom" transform="translate(164 34) scale(.8)" style="color:#f6c177"/>
+          <use href="#blossom" transform="translate(164 198) scale(.85)" style="color:#ff9b86"/>
+          <use href="#blossom" transform="translate(220 292) scale(.8)" style="color:#f6c177"/>
+          <use href="#blossom" transform="translate(226 218) scale(.7)" style="color:#ffe3b0"/>
+          <use href="#blossom" transform="translate(68 130) scale(.6)" style="color:#ffd9a0"/>
+          <circle cx="150" cy="44" r="3" fill="#ffb39c"/>
+          <circle cx="108" cy="88" r="2.6" fill="#f6c177"/>
+        </g>
+      </svg>
+
+      <div class="lantern lantern-a">
+        <span class="lantern-rope"></span>
+        <span class="lantern-body"><i class="lantern-rib"></i><b>春</b></span>
+        <span class="lantern-tassel"></span>
+      </div>
+      <div class="lantern lantern-b">
+        <span class="lantern-rope"></span>
+        <span class="lantern-body"><i class="lantern-rib"></i><b>福</b></span>
+        <span class="lantern-tassel"></span>
+      </div>
+
+      <svg class="mountains" viewBox="0 0 1440 460" preserveAspectRatio="none">
+        <path class="m-back" d="M0 300 C 120 250 180 290 280 250 C 380 210 430 140 540 190 C 640 236 700 290 800 250 C 900 210 960 130 1080 170 C 1190 206 1280 280 1440 230 L1440 460 L0 460Z"/>
+        <path class="m-mid" d="M0 360 C 110 330 190 350 300 310 C 400 274 480 220 590 270 C 690 316 760 360 880 330 C 990 302 1080 230 1200 268 C 1300 300 1370 340 1440 322 L1440 460 L0 460Z"/>
+        <path class="m-front" d="M0 408 C 150 380 240 412 380 392 C 520 372 610 330 730 364 C 850 398 960 424 1090 396 C 1210 370 1330 392 1440 376 L1440 460 L0 460Z"/>
+        <path class="m-rim" d="M0 300 C 120 250 180 290 280 250 C 380 210 430 140 540 190 C 640 236 700 290 800 250 C 900 210 960 130 1080 170 C 1190 206 1280 280 1440 230"/>
+      </svg>
+      <div class="mist"></div>
+      <div class="grain"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-seal">岁</span>
+        <span class="brand-name">岁安 · 烟火签</span>
+      </div>
+      <button class="sound-btn" id="soundBtn" type="button" aria-label="开启音效" aria-pressed="false">
+        <svg class="icon-on" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 9.2v5.6h3.8L13 19V5L7.8 9.2H4z" fill="currentColor"/>
+          <path d="M16 8.4a5.2 5.2 0 010 7.2M18.6 5.8a8.8 8.8 0 010 12.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <svg class="icon-off" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 9.2v5.6h3.8L13 19V5L7.8 9.2H4z" fill="currentColor"/>
+          <path d="M16.4 9.6l5 4.8m0-4.8l-5 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </header>
+
+    <main class="hero" id="hero">
+      <div class="hero-inner">
+        <p class="eyebrow"><span class="eyebrow-line"></span>2027 · 丁未羊年<span class="eyebrow-line"></span></p>
+        <h1 class="title">
+          <span class="title-line">放一场<span class="gold">烟花</span></span>
+          <span class="title-line">抽一支<span class="gold">好签</span></span>
+        </h1>
+        <p class="subtitle" id="heroSubtitle">把旧年的遗憾交给今晚的烟火<br>把新岁的期许，写进签文里</p>
+        <div class="actions">
+          <button class="btn btn-primary" id="launchBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2.6l1.9 5.6 5.6 1.9-5.6 1.9L12 17.6l-1.9-5.6L4.5 10.1l5.6-1.9L12 2.6z" fill="currentColor"/>
+              <path d="M18.6 15.4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill="currentColor" opacity=".8"/>
+            </svg>
+            <span id="launchLabel">点燃夜空</span>
+          </button>
+          <button class="btn btn-ghost" id="drawBtn" type="button">抽新年签</button>
+        </div>
+        <p class="hint hero-hint"><span class="hint-dot"></span>轻触夜空，也能放一朵烟花</p>
+      </div>
+    </main>
+
+    <footer class="bottom-bar is-guest" id="bottomBar">
+      <button class="book-chip" id="bookBtn" type="button" aria-label="打开我的签册">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 4.5h10.5a2 2 0 012 2V19H7a2 2 0 01-2-2V4.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M5 17a2 2 0 012-2h10.5M9 8.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span>签册</span><b id="bookCount">0</b><i>/16</i>
+      </button>
+      <button class="book-chip gift-chip" id="giftBtn" type="button" aria-label="定制专属心意链接" hidden>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 10.5h16v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 19.5v-9z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M3 7.5h18v3H3zM12 7.5V21M12 7.5c-1.2-2.8-3-4-4.5-3.2-1.6.8-1 3.2 1.2 3.2H12zm0 0c1.2-2.8 3-4 4.5-3.2 1.6.8 1 3.2-1.2 3.2H12z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+        <span id="giftLabel">定制专属心意</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- 抽签 / 签文 -->
+  <div class="overlay" id="drawOverlay" role="dialog" aria-modal="true" aria-label="新年签筒与签文" aria-hidden="true">
+    <div class="overlay-backdrop" data-close="draw"></div>
+    <button class="overlay-close" type="button" data-close="draw" aria-label="关闭新年签">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <div class="draw-shell">
+      <section class="draw-stage" id="drawStage">
+        <p class="stage-eyebrow">心诚则灵 · 先默念一件想实现的事</p>
+        <h2 class="stage-title">新年签筒</h2>
+        <div class="tube-wrap">
+          <div class="tube-glow"></div>
+          <div class="tube" id="tube">
+            <div class="sticks">
+              <span class="stick s1"></span>
+              <span class="stick s2"></span>
+              <span class="stick s3"></span>
+              <span class="stick chosen"></span>
+              <span class="stick s5"></span>
+              <span class="stick s6"></span>
+              <span class="stick s7"></span>
+            </div>
+            <div class="tube-body">
+              <span class="tube-rim"></span>
+              <span class="tube-band"></span>
+              <span class="tube-label">岁安</span>
+              <span class="tube-foot"></span>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-draw" id="shakeBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3l1.7 5 5 1.7-5 1.7L12 16.4l-1.7-5-5-1.7 5-1.7L12 3z" fill="currentColor"/>
+            <path d="M18.8 15.6l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z" fill="currentColor" opacity=".8"/>
+          </svg>
+          <span id="shakeLabel">摇一摇 · 抽支签</span>
+        </button>
+        <p class="stage-note" id="drawNote">共 16 支好签 · 已集 0 / 16</p>
+      </section>
+
+      <section class="fortune-stage" id="fortuneStage" hidden>
+        <div class="fortune-host" id="fortuneHost"></div>
+        <div class="fortune-actions">
+          <button class="btn btn-vermilion" id="posterBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="4" y="3.5" width="16" height="17" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M8 8.5h8M8 12h8M8 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            生成祝福卡
+          </button>
+          <button class="btn btn-outline-light" id="againBtn" type="button">再摇一签</button>
+        </div>
+        <button class="btn-text" id="acceptBtn" type="button">收下此签，回到夜空</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- 祝福卡 -->
+  <div class="overlay" id="shareOverlay" role="dialog" aria-modal="true" aria-label="新年祝福卡" aria-hidden="true">
+    <div class="overlay-backdrop" data-close="share"></div>
+    <button class="overlay-close" type="button" data-close="share" aria-label="关闭祝福卡">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <div class="share-shell">
+      <p class="share-kicker">你的专属新年祝福卡</p>
+      <div class="poster-frame">
+        <img id="posterImg" alt="新年签祝福卡">
+      </div>
+      <p class="share-hint">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8.2 7.8M12 4l3.8 3.8M5 13.5V18a2 2 0 002 2h10a2 2 0 002-2v-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        在微信里长按图片，保存或转发给朋友
+      </p>
+      <div class="share-actions">
+        <button class="btn btn-primary" id="copyBtn" type="button">复制祝福语</button>
+        <button class="btn btn-ghost" id="shareBackBtn" type="button">返回签文</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 签册 -->
+  <div class="overlay" id="bookOverlay" role="dialog" aria-modal="true" aria-label="我的签册" aria-hidden="true">
+    <div class="overlay-backdrop" data-close="book"></div>
+    <button class="overlay-close" type="button" data-close="book" aria-label="关闭签册">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <div class="book-shell">
+      <div class="book-head">
+        <div>
+          <p class="book-eyebrow">岁安 · 签册</p>
+          <h2 class="book-title">我的新年签</h2>
+        </div>
+        <span class="book-progress" id="bookProgress">0 / 16</span>
+      </div>
+      <div class="book-grid" id="bookGrid"></div>
+      <p class="book-foot">点击已抽到的签，可以再读一遍</p>
+    </div>
+  </div>
+
+  <!-- 专属来信 -->
+  <div class="overlay letter-overlay" id="letterOverlay" role="dialog" aria-modal="true" aria-label="专属来信" aria-hidden="true">
+    <div class="overlay-backdrop" data-close="letter"></div>
+    <button class="overlay-close" type="button" data-close="letter" aria-label="关闭专属来信">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <div class="letter-shell">
+      <div class="letter-card" id="letterCard">
+        <div class="letter-top">
+          <span class="letter-to">TO · <b id="letterTo">我的好朋友</b></span>
+          <span class="letter-year">2027 · 丁未</span>
+        </div>
+        <div class="letter-emblem" id="letterEmblem">友</div>
+        <p class="letter-quote" id="letterQuote">与你相遇，是我的荣幸</p>
+        <p class="letter-sub" id="letterSub">新岁也要并肩，做彼此最靠谱的搭子</p>
+        <div class="letter-rule"></div>
+        <p class="letter-meta">只给你的新年彩蛋 · 岁安烟火签</p>
+        <div class="letter-actions">
+          <button class="btn btn-primary" id="letterAccept" type="button">收下心意，去放烟花</button>
+          <button class="btn-text" id="letterDraw" type="button">先抽一支新年签</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 定制专属心意 -->
+  <div class="overlay" id="giftOverlay" role="dialog" aria-modal="true" aria-label="定制专属心意" aria-hidden="true">
+    <div class="overlay-backdrop" data-close="gift"></div>
+    <button class="overlay-close" type="button" data-close="gift" aria-label="关闭定制">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <div class="gift-shell">
+      <p class="gift-eyebrow">主人专属 · 只给特别的 TA</p>
+      <h2 class="gift-title">把这份心意，专门送给一个人</h2>
+      <p class="gift-desc">选一个身份，写一句想说的话。TA 打开链接时，会先收到一封专属来信，烟花、背景和祝福卡也会变成专属的样子。</p>
+      <div class="gift-roles" id="giftRoles"></div>
+      <label class="gift-field">
+        <span>TA 的称呼（可选，最多 8 个字）</span>
+        <input id="giftName" type="text" maxlength="8" placeholder="例如：小明 / 王老师" autocomplete="off" enterkeyhint="done">
+      </label>
+      <label class="gift-field">
+        <span>专属寄语（可选，不填则用默认寄语）</span>
+        <textarea id="giftMsg" maxlength="40" rows="2" placeholder="想对 TA 说的话，最多 40 字"></textarea>
+      </label>
+      <div class="gift-preview" id="giftPreview">
+        <div class="gp-top"><span>TO · <b id="gpTo">我的好朋友</b></span><span>2027 · 丁未</span></div>
+        <p class="gp-quote" id="gpQuote">与你相遇，是我的荣幸</p>
+        <p class="gp-sub" id="gpSub">新岁也要并肩，做彼此最靠谱的搭子</p>
+        <div class="gp-fx"><i></i><span id="gpFx">专属烟花「友」· 专属主题色</span></div>
+      </div>
+      <div class="gift-actions">
+        <button class="btn btn-primary" id="giftCopyBtn" type="button">复制专属链接</button>
+        <button class="btn btn-ghost" id="giftPreviewBtn" type="button">预览效果</button>
+      </div>
+      <p class="gift-note">
+        <span>复制后粘贴到微信发给 TA，对方打开就能看到专属来信</span>
+        <button class="gift-reset" id="giftReset" type="button" hidden>恢复普通版</button>
+      </p>
+    </div>
+  </div>
+
+  <!-- 主人验证 -->
+  <div class="overlay owner-overlay" id="ownerOverlay" role="dialog" aria-modal="true" aria-label="主人验证" aria-hidden="true">
+    <div class="overlay-backdrop" data-close="owner"></div>
+    <button class="overlay-close" type="button" data-close="owner" aria-label="关闭主人验证">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <div class="owner-shell">
+      <div class="owner-seal">岁</div>
+      <p class="owner-eyebrow">主人专属</p>
+      <h2 class="owner-title" id="ownerTitle">验证暗号</h2>
+      <p class="owner-desc" id="ownerDesc">输入暗号后，才会出现「定制专属心意」入口；朋友打开链接不会看到它。</p>
+      <div class="owner-form" id="ownerForm">
+        <input class="owner-input" id="ownerCode" type="password" maxlength="24" placeholder="请输入主人暗号" autocomplete="off" enterkeyhint="done">
+        <button class="btn btn-primary" id="ownerConfirm" type="button">进入主人模式</button>
+      </div>
+      <button class="btn btn-outline-light owner-logout" id="ownerLogout" type="button" hidden>退出主人模式</button>
+      <p class="owner-tip">暗号只保存在本机，朋友打开链接不会看到这个入口</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="fortunes.js"></script>
+  <script src="fx.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -76,6 +76,22 @@
     giftCopyBtn: $('#giftCopyBtn'),
     giftPreviewBtn: $('#giftPreviewBtn'),
     giftReset: $('#giftReset'),
+    giftVoice: $('#giftVoice'),
+    gvRec: $('#gvRec'),
+    gvRecLabel: $('#gvRecLabel'),
+    gvStatus: $('#gvStatus'),
+    gvTime: $('#gvTime'),
+    gvResult: $('#gvResult'),
+    gvPlay: $('#gvPlay'),
+    gvInfo: $('#gvInfo'),
+    gvDel: $('#gvDel'),
+    gvAudio: $('#gvAudio'),
+    letterVoice: $('#letterVoice'),
+    lvPlay: $('#lvPlay'),
+    lvTitle: $('#lvTitle'),
+    lvStatus: $('#lvStatus'),
+    heroVoiceBtn: $('#heroVoiceBtn'),
+    heroVoiceLabel: $('#heroVoiceLabel'),
     toast: $('#toast')
   };
 
@@ -134,6 +150,8 @@
 
   function closeOverlay(el) {
     if (!el) return;
+    if (el === els.letterOverlay) pauseVoice();
+    if (el === els.giftOverlay) cancelGiftVoice();
     el.classList.remove('is-open');
     el.setAttribute('aria-hidden', 'true');
     var prev = focusReturn.get(el);
@@ -306,11 +324,19 @@
       var sp = new URLSearchParams(location.search);
       var roleKey = sp.get('to');
       if (!roleKey || !ROLES[roleKey]) return null;
-      return {
+      var voiceRaw = '';
+      try {
+        var hp = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+        voiceRaw = hp.get('v') || '';
+      } catch (e) {}
+      if (!voiceRaw) voiceRaw = sp.get('v') || '';
+      var p = {
         role: roleKey,
         name: (sp.get('name') || '').trim().slice(0, 8),
         msg: (sp.get('msg') || '').trim().slice(0, 40)
       };
+      if (decodeVoiceData(voiceRaw)) p.voice = voiceRaw;
+      return p;
     } catch (e) {
       return null;
     }
@@ -321,6 +347,7 @@
     var url = baseUrl() + '?to=' + encodeURIComponent(p.role);
     if (p.name) url += '&name=' + encodeURIComponent(String(p.name).slice(0, 8));
     if (p.msg) url += '&msg=' + encodeURIComponent(String(p.msg).slice(0, 40));
+    if (p.voice) url += '#v=' + encodeURIComponent(String(p.voice));
     return url;
   }
 
@@ -331,7 +358,7 @@
   }
 
   function letterSeenKey(p) {
-    return 'suian_letter_seen_' + p.role + '_' + encodeURIComponent(p.name || '') + '_' + encodeURIComponent(p.msg || '');
+    return 'suian_letter_seen_' + p.role + '_' + encodeURIComponent(p.name || '') + '_' + encodeURIComponent(p.msg || '') + '_' + (p.voice ? p.voice.length : 0);
   }
 
   function hasSeenLetter(p) {
@@ -385,6 +412,7 @@
       }
       if (els.giftLabel) els.giftLabel.textContent = '专属心意 · 已开启';
       if (els.giftBtn) els.giftBtn.classList.add('is-active');
+      updateVoiceUI(personal);
       if (opts.updateUrl) updateUrlFor(personal);
       if (opts.showLetter) {
         showLetter(personal);
@@ -401,6 +429,7 @@
       }
       if (els.giftLabel) els.giftLabel.textContent = '定制专属心意';
       if (els.giftBtn) els.giftBtn.classList.remove('is-active');
+      updateVoiceUI(null);
       if (opts.updateUrl) updateUrlFor(null);
     }
   }
@@ -419,7 +448,8 @@
     return {
       role: ROLES[selectedRole] ? selectedRole : 'friend',
       name: els.giftName ? els.giftName.value.trim().slice(0, 8) : '',
-      msg: els.giftMsg ? els.giftMsg.value.trim().slice(0, 40) : ''
+      msg: els.giftMsg ? els.giftMsg.value.trim().slice(0, 40) : '',
+      voice: voiceDraft || ''
     };
   }
 
@@ -434,23 +464,28 @@
     els.gpQuote.textContent = '“' + disp.quote + '”';
     els.gpQuote.classList.toggle('is-long', disp.quote.length > 13);
     els.gpSub.textContent = disp.sub;
-    els.gpFx.textContent = '专属烟花「' + role.shape + '」· 专属主题色与背景';
+    els.gpFx.textContent = '专属烟花「' + role.shape + '」· 专属主题色与背景' + (voiceDraft ? ' · 含专属语音' : '');
     return p;
   }
 
   function openGift() {
     if (!ownerUnlocked) return;
+    resetRecState();
     if (personal) {
       selectedRole = ROLES[personal.role] ? personal.role : 'friend';
       els.giftName.value = personal.name || '';
       els.giftMsg.value = personal.msg || '';
+      voiceDraft = personal.voice && decodeVoiceData(personal.voice) ? personal.voice : '';
     } else {
       selectedRole = 'friend';
       els.giftName.value = '';
       els.giftMsg.value = '';
+      voiceDraft = '';
     }
     if (els.giftReset) els.giftReset.hidden = !personal;
     renderGiftRoles();
+    loadGiftVoicePreview();
+    setGiftVoiceUI();
     syncGiftPreview();
     openOverlay(els.giftOverlay);
   }
@@ -460,6 +495,444 @@
     if (!p) return;
     var seen = hasSeenLetter(p);
     applyPersonal(p, { showLetter: !seen, launch: seen });
+  }
+
+  /* ---------------- 专属语音 ---------------- */
+  var VOICE_MIMES = { w: 'audio/webm', m: 'audio/mp4', o: 'audio/ogg', a: 'audio/wav' };
+  var MAX_VOICE_SEC = 6;
+  var MAX_VOICE_URL = 14000;
+  var voiceDraft = '';
+  var recState = {
+    recording: false,
+    starting: false,
+    saving: false,
+    stream: null,
+    recorder: null,
+    chunks: [],
+    startedAt: 0,
+    elapsed: 0,
+    timer: null,
+    tick: null
+  };
+  var voiceAudio = new Audio();
+  voiceAudio.preload = 'metadata';
+  var voiceSrc = '';
+  var voiceRaw = '';
+  var voiceBlobUrl = '';
+  var giftRaw = '';
+  var giftBlobUrl = '';
+
+  function fmtSec(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function fmtDur(sec) {
+    var s = Math.max(1, Math.round(Number(sec) || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function decodeVoiceData(raw) {
+    if (!raw) return null;
+    var s = String(raw);
+    if (s.length > 24000) return null;
+    var dot = s.indexOf('.');
+    if (dot <= 0) return null;
+    var code = s.slice(0, dot);
+    var data = s.slice(dot + 1);
+    var mime = VOICE_MIMES[code];
+    if (!mime || !data || !/^[A-Za-z0-9_-]+$/.test(data)) return null;
+    var b64 = data.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    return { mime: mime, b64: b64, src: 'data:' + mime + ';base64,' + b64 };
+  }
+
+  function decodedToUrl(dec) {
+    try {
+      var bin = atob(dec.b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: dec.mime }));
+    } catch (e) {
+      return dec.src;
+    }
+  }
+
+  function revokeBlobUrl(url) {
+    if (url && url.indexOf('blob:') === 0) {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }
+  }
+
+  function mimeToVoiceCode(mime) {
+    var m = String(mime || '');
+    if (m.indexOf('mp4') !== -1) return 'm';
+    if (m.indexOf('ogg') !== -1) return 'o';
+    if (m.indexOf('wav') !== -1) return 'a';
+    return 'w';
+  }
+
+  function blobToVoiceData(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var s = String(reader.result || '');
+        var comma = s.indexOf(',');
+        if (comma < 0) { reject(new Error('encode')); return; }
+        var b64 = s.slice(comma + 1).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        resolve(mimeToVoiceCode(blob.type) + '.' + b64);
+      };
+      reader.onerror = function () { reject(new Error('read')); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  /* ---- 收件人 / 预览播放 ---- */
+  function updateVoiceUI(p) {
+    var decoded = p && p.voice ? decodeVoiceData(p.voice) : null;
+    if (!decoded) {
+      resetVoiceUI();
+      return;
+    }
+    if (voiceRaw !== p.voice) {
+      try { voiceAudio.pause(); } catch (e) {}
+      revokeBlobUrl(voiceBlobUrl);
+      voiceRaw = p.voice;
+      voiceBlobUrl = decodedToUrl(decoded);
+      voiceSrc = voiceBlobUrl;
+      voiceAudio.src = voiceSrc;
+      try { voiceAudio.load(); } catch (e) {}
+    }
+    if (els.letterVoice) els.letterVoice.hidden = false;
+    if (els.heroVoiceBtn) els.heroVoiceBtn.hidden = false;
+    if (els.lvTitle) els.lvTitle.textContent = (p.name ? p.name + ' 的语音' : '专属语音');
+    updateVoiceButtons();
+  }
+
+  function resetVoiceUI() {
+    try { voiceAudio.pause(); } catch (e) {}
+    revokeBlobUrl(voiceBlobUrl);
+    voiceBlobUrl = '';
+    voiceRaw = '';
+    voiceSrc = '';
+    try { voiceAudio.removeAttribute('src'); voiceAudio.load(); } catch (e) {}
+    if (els.letterVoice) els.letterVoice.hidden = true;
+    if (els.heroVoiceBtn) els.heroVoiceBtn.hidden = true;
+    updateVoiceButtons();
+  }
+
+  function updateVoiceButtons() {
+    var playing = !!(voiceSrc && !voiceAudio.paused && !voiceAudio.ended);
+    if (els.letterVoice) els.letterVoice.classList.toggle('is-playing', playing);
+    if (els.heroVoiceBtn) els.heroVoiceBtn.classList.toggle('is-playing', playing);
+    if (els.heroVoiceLabel) els.heroVoiceLabel.textContent = playing ? '暂停语音' : '听专属语音';
+    if (els.lvStatus) {
+      if (!voiceSrc) { els.lvStatus.textContent = '点击播放'; return; }
+      var dur = isFinite(voiceAudio.duration) && voiceAudio.duration > 0 ? voiceAudio.duration : 0;
+      var cur = voiceAudio.currentTime || 0;
+      if (playing) els.lvStatus.textContent = dur ? (fmtSec(cur) + ' / ' + fmtDur(dur)) : '正在播放…';
+      else if (dur && cur > 0.05 && cur < dur - 0.05) els.lvStatus.textContent = '已暂停 · ' + fmtSec(cur) + ' / ' + fmtDur(dur);
+      else els.lvStatus.textContent = dur ? '点击播放 · ' + fmtDur(dur) : '点击播放';
+    }
+  }
+
+  function toggleVoicePlayback() {
+    if (!voiceSrc) return;
+    if (voiceAudio.paused || voiceAudio.ended) {
+      try {
+        if (voiceAudio.ended || (isFinite(voiceAudio.duration) && voiceAudio.currentTime >= voiceAudio.duration - 0.05)) voiceAudio.currentTime = 0;
+      } catch (e) {}
+      var pr = voiceAudio.play();
+      if (pr && pr.catch) pr.catch(function () { toast('语音播放失败，请再点一次'); });
+    } else {
+      voiceAudio.pause();
+    }
+  }
+
+  function pauseVoice() {
+    if (voiceSrc && !voiceAudio.paused) {
+      try { voiceAudio.pause(); } catch (e) {}
+    }
+  }
+
+  function onVoiceAudioEvent() {
+    if (voiceAudio.error && voiceSrc) {
+      if (els.lvStatus) els.lvStatus.textContent = '当前设备无法播放此语音';
+      if (els.heroVoiceLabel) els.heroVoiceLabel.textContent = '语音无法播放';
+      if (els.letterVoice) els.letterVoice.classList.remove('is-playing');
+      if (els.heroVoiceBtn) els.heroVoiceBtn.classList.remove('is-playing');
+      return;
+    }
+    updateVoiceButtons();
+  }
+
+  /* ---- 主人录音 ---- */
+  function pickVoiceMime() {
+    if (!window.MediaRecorder) return '';
+    var list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+    for (var i = 0; i < list.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+    }
+    return '';
+  }
+
+  function stopRecTracks() {
+    if (recState.stream) {
+      try {
+        var tracks = recState.stream.getTracks();
+        for (var i = 0; i < tracks.length; i++) { try { tracks[i].stop(); } catch (e) {} }
+      } catch (e) {}
+      recState.stream = null;
+    }
+  }
+
+  function clearRecTimers() {
+    if (recState.timer) { clearTimeout(recState.timer); recState.timer = null; }
+    if (recState.tick) { clearInterval(recState.tick); recState.tick = null; }
+  }
+
+  function resetRecState() {
+    clearRecTimers();
+    recState.recording = false;
+    recState.starting = false;
+    recState.saving = false;
+    recState.recorder = null;
+    recState.chunks = [];
+    stopRecTracks();
+    if (els.giftVoice) els.giftVoice.classList.remove('is-recording');
+  }
+
+  function setGiftVoiceUI(statusText) {
+    var has = !!voiceDraft;
+    if (els.gvResult) els.gvResult.hidden = !has;
+    if (els.gvRec) els.gvRec.disabled = recState.starting || recState.saving;
+    if (els.gvRecLabel) {
+      els.gvRecLabel.textContent = recState.starting ? '请允许麦克风' : (recState.saving ? '正在生成…' : (recState.recording ? '点击结束' : (has ? '重新录音' : '点击录音')));
+    }
+    if (els.gvTime) {
+      if (recState.recording) {
+        var sec = Math.min(MAX_VOICE_SEC, (Date.now() - recState.startedAt) / 1000);
+        els.gvTime.textContent = fmtSec(sec) + ' / ' + fmtSec(MAX_VOICE_SEC);
+      } else if (has) {
+        els.gvTime.textContent = '已录好 · 可试听';
+      } else {
+        els.gvTime.textContent = '最长 ' + MAX_VOICE_SEC + ' 秒';
+      }
+    }
+    if (els.gvStatus) {
+      if (statusText) els.gvStatus.textContent = statusText;
+      else if (recState.starting) els.gvStatus.textContent = '正在请求麦克风…';
+      else if (recState.recording) els.gvStatus.textContent = '正在录音，说点什么吧…';
+      else if (has) els.gvStatus.textContent = '语音会随专属链接一起发给 TA';
+      else els.gvStatus.textContent = '录一段话，TA 打开链接时会听到你的声音';
+    }
+    if (els.giftVoice) els.giftVoice.classList.toggle('has-voice', has);
+    updateGiftVoicePlayUI();
+  }
+
+  function updateGiftVoicePlayUI() {
+    var playing = !!(voiceDraft && els.gvAudio && !els.gvAudio.paused && !els.gvAudio.ended);
+    if (els.giftVoice) els.giftVoice.classList.toggle('is-gv-playing', playing);
+    if (els.gvInfo) els.gvInfo.textContent = playing ? '正在试听…' : '点击试听 · 会一起放进专属链接';
+  }
+
+  function loadGiftVoicePreview() {
+    if (!els.gvAudio) return;
+    try { els.gvAudio.pause(); els.gvAudio.currentTime = 0; } catch (e) {}
+    if (giftRaw !== voiceDraft) {
+      revokeBlobUrl(giftBlobUrl);
+      giftRaw = voiceDraft;
+      giftBlobUrl = '';
+      var dec = voiceDraft ? decodeVoiceData(voiceDraft) : null;
+      if (dec) {
+        giftBlobUrl = decodedToUrl(dec);
+        els.gvAudio.src = giftBlobUrl;
+        try { els.gvAudio.load(); } catch (e) {}
+      } else {
+        try { els.gvAudio.removeAttribute('src'); els.gvAudio.load(); } catch (e) {}
+      }
+    }
+    updateGiftVoicePlayUI();
+  }
+
+  function toggleGiftVoicePlay() {
+    if (!voiceDraft || !els.gvAudio) return;
+    if (els.gvAudio.paused || els.gvAudio.ended) {
+      try {
+        if (els.gvAudio.ended || (isFinite(els.gvAudio.duration) && els.gvAudio.currentTime >= els.gvAudio.duration - 0.05)) els.gvAudio.currentTime = 0;
+      } catch (e) {}
+      var pr = els.gvAudio.play();
+      if (pr && pr.catch) pr.catch(function () { toast('语音试听失败，请再点一次'); });
+    } else {
+      els.gvAudio.pause();
+    }
+  }
+
+  function clearGiftVoice() {
+    voiceDraft = '';
+    loadGiftVoicePreview();
+    setGiftVoiceUI();
+    syncGiftPreview();
+  }
+
+  function cancelGiftVoice() {
+    if (recState.recording || recState.starting || recState.saving) {
+      if (recState.recorder) {
+        try {
+          recState.recorder.onstop = null;
+          recState.recorder.onerror = null;
+          recState.recorder.stop();
+        } catch (e) {}
+      }
+      resetRecState();
+      setGiftVoiceUI();
+    }
+    if (els.gvAudio) {
+      try { els.gvAudio.pause(); els.gvAudio.currentTime = 0; } catch (e) {}
+    }
+    updateGiftVoicePlayUI();
+  }
+
+  function updateRecTime() {
+    if (!recState.recording) return;
+    var sec = Math.min(MAX_VOICE_SEC, (Date.now() - recState.startedAt) / 1000);
+    if (els.gvTime) els.gvTime.textContent = fmtSec(sec) + ' / ' + fmtSec(MAX_VOICE_SEC);
+    if (sec >= MAX_VOICE_SEC) stopVoiceRecord();
+  }
+
+  function stopVoiceRecord() {
+    if (!recState.recording || !recState.recorder) return;
+    recState.recording = false;
+    recState.saving = true;
+    clearRecTimers();
+    recState.elapsed = Math.min(MAX_VOICE_SEC, (Date.now() - recState.startedAt) / 1000);
+    if (els.giftVoice) els.giftVoice.classList.remove('is-recording');
+    setGiftVoiceUI('正在保存语音…');
+    try {
+      recState.recorder.stop();
+    } catch (e) {
+      resetRecState();
+      setGiftVoiceUI('录音保存失败，请重试');
+      toast('录音保存失败，请重试');
+    }
+  }
+
+  function finalizeVoiceRecord() {
+    var recorder = recState.recorder;
+    var chunks = recState.chunks.slice();
+    var mime = (recorder && recorder.mimeType) || (chunks[0] && chunks[0].type) || 'audio/webm';
+    resetRecState();
+    if (!chunks.length) {
+      setGiftVoiceUI('没有录到声音，请重试');
+      toast('没有录到声音，请重试');
+      return;
+    }
+    var blob = new Blob(chunks, { type: mime });
+    if (blob.size < 200) {
+      setGiftVoiceUI('没有录到声音，请重试');
+      toast('没有录到声音，请重试');
+      return;
+    }
+    blobToVoiceData(blob).then(function (data) {
+      if (data.length > MAX_VOICE_URL) {
+        setGiftVoiceUI('语音有点长，请录短一点（建议 5 秒内）');
+        toast('语音有点长，请录短一点再试');
+        return;
+      }
+      voiceDraft = data;
+      loadGiftVoicePreview();
+      setGiftVoiceUI('已录好，点击下方试听');
+      syncGiftPreview();
+    }).catch(function () {
+      setGiftVoiceUI('语音保存失败，请重试');
+      toast('语音保存失败，请重试');
+    });
+  }
+
+  function startVoiceRecord() {
+    if (recState.starting || recState.saving) return;
+    if (recState.recording) {
+      stopVoiceRecord();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      var unsupported = '当前浏览器不支持录音，请用手机自带浏览器打开再试';
+      if (els.gvStatus) els.gvStatus.textContent = unsupported;
+      toast(unsupported);
+      return;
+    }
+    try { if (els.gvAudio) els.gvAudio.pause(); } catch (e) {}
+    updateGiftVoicePlayUI();
+    recState.starting = true;
+    setGiftVoiceUI('正在请求麦克风…');
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      recState.starting = false;
+      if (!isOpen(els.giftOverlay)) {
+        try {
+          var tracks = stream.getTracks();
+          for (var i = 0; i < tracks.length; i++) { try { tracks[i].stop(); } catch (e) {} }
+        } catch (e) {}
+        resetRecState();
+        setGiftVoiceUI();
+        return;
+      }
+      recState.stream = stream;
+      var mime = pickVoiceMime();
+      var recorder = null;
+      var opts = { audioBitsPerSecond: 8000 };
+      if (mime) opts.mimeType = mime;
+      try {
+        recorder = new MediaRecorder(stream, opts);
+      } catch (e) {
+        try {
+          recorder = new MediaRecorder(stream);
+        } catch (e2) {
+          resetRecState();
+          setGiftVoiceUI('录音启动失败，请重试');
+          toast('录音启动失败，请重试');
+          return;
+        }
+      }
+      recState.recorder = recorder;
+      recState.chunks = [];
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) recState.chunks.push(e.data); };
+      recorder.onstop = function () { finalizeVoiceRecord(); };
+      recorder.onerror = function () {
+        resetRecState();
+        setGiftVoiceUI('录音出错了，请重试');
+        toast('录音出错了，请重试');
+      };
+      try {
+        recorder.start();
+      } catch (e) {
+        resetRecState();
+        setGiftVoiceUI('录音启动失败，请重试');
+        toast('录音启动失败，请重试');
+        return;
+      }
+      recState.recording = true;
+      recState.startedAt = Date.now();
+      recState.elapsed = 0;
+      if (els.giftVoice) els.giftVoice.classList.add('is-recording');
+      setGiftVoiceUI('正在录音，说点什么吧…');
+      updateRecTime();
+      recState.tick = setInterval(updateRecTime, 200);
+      recState.timer = setTimeout(function () {
+        if (recState.recording) stopVoiceRecord();
+      }, MAX_VOICE_SEC * 1000);
+    }).catch(function (err) {
+      resetRecState();
+      var msg = '录音启动失败，请重试';
+      if (err && err.name === 'NotAllowedError') msg = '没有麦克风权限，请在浏览器设置里允许后重试';
+      else if (err && err.name === 'NotFoundError') msg = '没有找到麦克风';
+      else if (err && err.name === 'SecurityError') msg = '当前环境无法使用麦克风，请用系统浏览器打开';
+      setGiftVoiceUI(msg);
+      toast(msg);
+    });
   }
 
   /* ---------------- 抽签逻辑 ---------------- */
@@ -1123,7 +1596,7 @@
     els.posterImg.src = url;
     els.posterImg.alt = currentFortune.level + ' · ' + currentFortune.title + ' 新年祝福卡';
     if (els.shareKicker) {
-      els.shareKicker.textContent = personal ? '已带上专属心意 · 对方打开链接有惊喜' : '你的专属新年祝福卡';
+      els.shareKicker.textContent = personal ? ('已带上专属心意' + (personal.voice ? '与语音' : '') + ' · 对方打开链接有惊喜') : '你的专属新年祝福卡';
     }
     openOverlay(els.shareOverlay);
   }
@@ -1134,6 +1607,7 @@
     if (personal && ROLES[personal.role]) {
       var disp = getDisp(personal);
       lines.push('致 ' + disp.toName + '：' + disp.quote);
+      if (personal.voice) lines.push('打开链接，还有一段专属语音给你');
     }
     lines.push(
       f.verse[0] + '，' + f.verse[1] + '。',
@@ -1320,7 +1794,7 @@
         return;
       }
       if (location.protocol === 'file:') toast('已复制本地链接；发布上线后才能发给朋友');
-      else toast('专属链接已复制，去发给 TA 吧');
+      else toast(voiceDraft ? '专属链接（含语音）已复制，去发给 TA 吧' : '专属链接已复制，去发给 TA 吧');
     });
   });
 
@@ -1331,9 +1805,34 @@
   });
 
   els.giftReset.addEventListener('click', function () {
+    voiceDraft = '';
     closeOverlay(els.giftOverlay);
     applyPersonal(null, { updateUrl: true });
     toast('已恢复普通版');
+  });
+
+  els.gvRec.addEventListener('click', startVoiceRecord);
+  els.gvPlay.addEventListener('click', toggleGiftVoicePlay);
+  els.gvDel.addEventListener('click', function () {
+    clearGiftVoice();
+    setGiftVoiceUI('已删除语音，可重新录音');
+  });
+  if (els.gvAudio) {
+    ['play', 'pause', 'ended', 'loadedmetadata'].forEach(function (evt) {
+      els.gvAudio.addEventListener(evt, updateGiftVoicePlayUI);
+    });
+    els.gvAudio.addEventListener('error', function () {
+      if (els.gvInfo && voiceDraft) els.gvInfo.textContent = '试听失败，但仍会随链接发给 TA';
+    });
+  }
+
+  if (els.heroVoiceBtn) els.heroVoiceBtn.addEventListener('click', toggleVoicePlayback);
+  if (els.letterVoice) els.letterVoice.addEventListener('click', toggleVoicePlayback);
+  ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'error'].forEach(function (evt) {
+    voiceAudio.addEventListener(evt, onVoiceAudioEvent);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && recState.recording) stopVoiceRecord();
   });
 
   els.bookBtn.addEventListener('click', function () {

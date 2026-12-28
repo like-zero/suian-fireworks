@@ -123,6 +123,14 @@
           </button>
           <button class="btn btn-ghost" id="drawBtn" type="button">抽新年签</button>
         </div>
+        <button class="hero-voice" id="heroVoiceBtn" type="button" hidden aria-label="播放专属语音">
+          <span class="hv-ico" aria-hidden="true">
+            <svg class="hv-play" viewBox="0 0 24 24"><path d="M8.5 5.8v12.4L19 12z" fill="currentColor"/></svg>
+            <svg class="hv-pause" viewBox="0 0 24 24"><rect x="7" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/></svg>
+          </span>
+          <span class="hv-label" id="heroVoiceLabel">听专属语音</span>
+          <span class="hv-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        </button>
         <p class="hint hero-hint"><span class="hint-dot"></span>轻触夜空，也能放一朵烟花</p>
       </div>
     </main>
@@ -260,6 +268,16 @@
         <p class="letter-sub" id="letterSub">新岁也要并肩，做彼此最靠谱的搭子</p>
         <div class="letter-rule"></div>
         <p class="letter-meta">只给你的新年彩蛋 · 岁安烟火签</p>
+        <div class="letter-voice" id="letterVoice" hidden>
+          <button class="lv-play" id="lvPlay" type="button" aria-label="播放专属语音">
+            <svg class="lv-play-icon" viewBox="0 0 24 24"><path d="M8.5 5.8v12.4L19 12z" fill="currentColor"/></svg>
+            <svg class="lv-pause-icon" viewBox="0 0 24 24"><rect x="7" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/></svg>
+          </button>
+          <div class="lv-main">
+            <div class="lv-head"><b id="lvTitle">专属语音</b><span id="lvStatus">点击播放</span></div>
+            <div class="lv-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
         <div class="letter-actions">
           <button class="btn btn-primary" id="letterAccept" type="button">收下心意，去放烟花</button>
           <button class="btn-text" id="letterDraw" type="button">先抽一支新年签</button>
@@ -277,7 +295,7 @@
     <div class="gift-shell">
       <p class="gift-eyebrow">主人专属 · 只给特别的 TA</p>
       <h2 class="gift-title">把这份心意，专门送给一个人</h2>
-      <p class="gift-desc">选一个身份，写一句想说的话。TA 打开链接时，会先收到一封专属来信，烟花、背景和祝福卡也会变成专属的样子。</p>
+      <p class="gift-desc">选一个身份，写一句想说的话，还可以录一段专属语音。TA 打开链接时，会先收到一封专属来信，听到你的声音，烟花、背景和祝福卡也会变成专属的样子。</p>
       <div class="gift-roles" id="giftRoles"></div>
       <label class="gift-field">
         <span>TA 的称呼（可选，最多 8 个字）</span>
@@ -287,6 +305,30 @@
         <span>专属寄语（可选，不填则用默认寄语）</span>
         <textarea id="giftMsg" maxlength="40" rows="2" placeholder="想对 TA 说的话，最多 40 字"></textarea>
       </label>
+      <div class="gift-voice" id="giftVoice">
+        <div class="gv-head">
+          <span class="gv-title">专属语音 <em>可选</em></span>
+          <span class="gv-tip" id="gvStatus">录一段话，TA 打开链接时会听到你的声音</span>
+        </div>
+        <div class="gv-row">
+          <button class="gv-rec" id="gvRec" type="button">
+            <span class="gv-mic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="9" y="3.5" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M5.8 11.5a6.2 6.2 0 0012.4 0M12 17.7v2.8M8.8 20.5h6.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </span>
+            <span class="gv-rec-text"><b id="gvRecLabel">点击录音</b><i id="gvTime">最长 6 秒</i></span>
+          </button>
+          <div class="gv-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="gv-result" id="gvResult" hidden>
+          <button class="gv-play" id="gvPlay" type="button" aria-label="试听专属语音">
+            <svg class="gv-play-icon" viewBox="0 0 24 24"><path d="M8.5 5.8v12.4L19 12z" fill="currentColor"/></svg>
+            <svg class="gv-pause-icon" viewBox="0 0 24 24"><rect x="7" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/></svg>
+          </button>
+          <div class="gv-meta"><b>专属语音已录好</b><span id="gvInfo">点击试听 · 会一起放进专属链接</span></div>
+          <button class="gv-del" id="gvDel" type="button">删除</button>
+        </div>
+        <audio id="gvAudio" preload="metadata"></audio>
+      </div>
       <div class="gift-preview" id="giftPreview">
         <div class="gp-top"><span>TO · <b id="gpTo">我的好朋友</b></span><span>2027 · 丁未</span></div>
         <p class="gp-quote" id="gpQuote">与你相遇，是我的荣幸</p>
@@ -298,7 +340,7 @@
         <button class="btn btn-ghost" id="giftPreviewBtn" type="button">预览效果</button>
       </div>
       <p class="gift-note">
-        <span>复制后粘贴到微信发给 TA，对方打开就能看到专属来信</span>
+        <span>复制后粘贴到微信发给 TA，对方打开就能看到专属来信、听到你的语音</span>
         <button class="gift-reset" id="giftReset" type="button" hidden>恢复普通版</button>
       </p>
     </div>

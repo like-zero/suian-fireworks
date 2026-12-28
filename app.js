@@ -522,7 +522,7 @@
   /* ---------------- 专属语音 ---------------- */
   var VOICE_MIMES = { w: 'audio/webm', m: 'audio/mp4', o: 'audio/ogg', a: 'audio/wav' };
   var MAX_VOICE_SEC = 6;
-  var MAX_VOICE_URL = 14000;
+  var MAX_VOICE_URL = 46000;
   var voiceDraft = '';
   var recState = {
     recording: false,
@@ -568,7 +568,7 @@
   function decodeVoiceData(raw) {
     if (!raw) return null;
     var s = String(raw);
-    if (s.length > 24000) return null;
+    if (s.length > 60000) return null;
     var dot = s.indexOf('.');
     if (dot <= 0) return null;
     var code = s.slice(0, dot);
@@ -1063,7 +1063,14 @@
     updateGiftVoicePlayUI();
     recState.starting = true;
     setGiftVoiceUI('正在请求麦克风…');
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    }).catch(function (err) {
+      if (err && (err.name === 'OverconstrainedError' || err.name === 'TypeError')) {
+        return navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      throw err;
+    }).then(function (stream) {
       recState.starting = false;
       if (!isOpen(els.giftOverlay)) {
         try {
@@ -1077,7 +1084,7 @@
       recState.stream = stream;
       var mime = pickVoiceMime();
       var recorder = null;
-      var opts = { audioBitsPerSecond: 8000 };
+      var opts = { audioBitsPerSecond: 40000 };
       if (mime) opts.mimeType = mime;
       try {
         recorder = new MediaRecorder(stream, opts);
